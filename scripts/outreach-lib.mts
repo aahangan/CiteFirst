@@ -2,8 +2,9 @@
 // pitch built from them. Used by scripts/outreach-drafts.mts.
 import type { Lead } from "../src/engine/schema";
 import { STATES } from "../src/lib/geo";
+import { stateSlug } from "../src/lib/report";
 
-export const SENDER = { name: "Aahan Gandhi", site: "getcitefirst.com" };
+export const SENDER = { name: "Aahan Gandhi", site: "getcitefirst.com", phone: "(916) 270-7353" };
 
 /** Per state: rough metro buckets for matching a firm to nearby cases, and how to name them. */
 export const STATE_REGIONS: Record<string, { name: string; regions: Record<string, { label: string; cities: string[] }> }> = {
@@ -134,7 +135,9 @@ export function pitch(firm: Record<string, string>, leads: Lead[], mailingAddres
   const where = local ? areaName(region, state) : fullState;
   const subject = `${count} ${local ? "" : `${fullState} `}employers OSHA cited or inspected ${local ? `in ${where} ` : ""}this month`;
   const cases = picked.map((l) => `- ${describe(l)}`);
-  const offer = `Would a free 30-day trial be useful for ${name}? Reply "yes" and I'll set it up for your area. No card needed. You can see this week's cases at https://${SENDER.site}/demo.`;
+  const weekly = `https://${SENDER.site}/osha-citations/${stateSlug(state)}`;
+  const offer = `Would a free 14-day trial be useful for ${name}? Reply "yes" and I'll set it up for your area. No card needed. If daily is too much, there's also a free weekly ${fullState} summary at ${weekly}.`;
+  const ask = `And if it's not for you, I'd really value one line on why. I'm still figuring out what safety firms actually need. Easier to talk? Call or text me at ${SENDER.phone}.`;
   const body = [
     first ? `Hi ${first},` : `Hi ${name.replace(/^The /, "")} team,`,
     "",
@@ -148,6 +151,8 @@ export function pitch(firm: Record<string, string>, leads: Lead[], mailingAddres
     "",
     offer,
     "",
+    ask,
+    "",
     "Thanks,",
     SENDER.name,
     `CiteFirst · ${SENDER.site}`,
@@ -159,7 +164,7 @@ export function pitch(firm: Record<string, string>, leads: Lead[], mailingAddres
   const formMessage = [
     `Hi ${name} team, I'm Aahan, a UCLA student building CiteFirst: every morning it sends safety consultants the employers OSHA just inspected or cited in their area. In the last 30 days OSHA published ${count} in ${where}, for example:`,
     ...cases,
-    `Would a free 30-day trial be useful? No card needed. This week's cases: https://${SENDER.site}/demo. Reply to this email or reach me at aahangandhi@gmail.com.`,
+    `Would a free 14-day trial be useful? No card needed. This week's cases: https://${SENDER.site}/demo. Reply to this email, reach me at aahangandhi@gmail.com, or call/text ${SENDER.phone}.`,
   ].join("\n");
   return { name, first, region, picked, count, where, subject, body, formMessage };
 }

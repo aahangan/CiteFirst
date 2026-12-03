@@ -52,7 +52,7 @@ const sheet = [
   "",
   `Generated ${new Date().toISOString().slice(0, 10)} from the live OSHA snapshot (${leads.length} ${stateName} leads, last 30 days).`,
   "",
-  `**Opener (30 seconds):** "Hi, this is Aahan. I'm a UCLA student who built a tool for safety consultants: every morning it emails you the employers OSHA just inspected or cited in your area, with the exact standards they were cited for. I'm offering a free 30-day trial to a few ${stateName} firms. Who handles new business there?"`,
+  `**Opener (30 seconds):** "Hi, this is Aahan. I'm a UCLA student who built a tool for safety consultants: every morning it emails you the employers OSHA just inspected or cited in your area, with the exact standards they were cited for. I'm offering a free 14-day trial to a few ${stateName} firms. Who handles new business there?"`,
   "",
   "**If they're interested:** get the best email and the counties or cities they cover; I'll set up the trial from /admin.",
   "**Common pushback:** \"We get enough work from referrals.\" → \"Makes sense. This is for when you want more: these are employers that need help right now and often don't have a consultant yet.\"",
