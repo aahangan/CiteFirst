@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { labelsFor } from "@/engine/schema";
 import { BRAND } from "@/lib/brand";
+import { unstable_cache } from "next/cache";
 import { getLeads, ingestMeta } from "@/lib/cases";
 import { STATES } from "@/lib/geo";
 import { getVertical, isVerticalId, VERTICAL_IDS } from "@/verticals";
@@ -12,12 +13,22 @@ import { getVertical, isVerticalId, VERTICAL_IDS } from "@/verticals";
 export const metadata: Metadata = { title: `Live demo · ${BRAND.name}` };
 export const revalidate = 1800;
 
+// Cached so crawlers walking every state/vertical don't each pull cases from Redis (bandwidth is metered).
+const weekLeads = unstable_cache(
+  async (verticalId: string, state: string | undefined) => {
+    const all = await getLeads(getVertical(isVerticalId(verticalId) ? verticalId : undefined), { areas: state ? [state] : [], days: 7 });
+    return { total: all.length, top: all.slice(0, 40) };
+  },
+  ["demo-leads-v1"],
+  { revalidate: 3600 },
+);
+
 export default async function Demo({ searchParams }: PageProps<"/demo">) {
   const { state: rawState, vertical: rawVertical } = await searchParams;
   const state = typeof rawState === "string" && STATES[rawState.toUpperCase()] ? rawState.toUpperCase() : undefined;
   const vertical = getVertical(isVerticalId(rawVertical) ? rawVertical : undefined);
   const labels = labelsFor(vertical);
-  const [leads, meta] = await Promise.all([getLeads(vertical, { areas: state ? [state] : [], days: 7 }), ingestMeta()]);
+  const [{ total, top: leads }, meta] = await Promise.all([weekLeads(vertical.id, state), ingestMeta()]);
   const href = (v: string, s?: string) => `/demo?vertical=${v}${s ? `&state=${s}` : ""}`;
 
   return (
@@ -28,7 +39,7 @@ export default async function Demo({ searchParams }: PageProps<"/demo">) {
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold capitalize">{labels.noun.plural} this week</h1>
             <p className="text-muted">
-              {leads.length.toLocaleString()} cases {state ? `in ${STATES[state]}` : "nationwide"} in the last 7 days, hottest first.
+              {total.toLocaleString()} cases {state ? `in ${STATES[state]}` : "nationwide"} in the last 7 days, hottest first.
               {meta && ` Updated ${new Date(meta.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} from OSHA enforcement data.`}
             </p>
           </div>
@@ -60,12 +71,12 @@ export default async function Demo({ searchParams }: PageProps<"/demo">) {
           <p className="rounded-2xl border border-dashed border-line p-10 text-center text-muted">No cases loaded yet. Check back after the next daily update.</p>
         ) : (
           <div className="divide-y divide-line rounded-2xl border border-line bg-card">
-            {leads.slice(0, 40).map((l) => (
+            {leads.map((l) => (
               <div key={l.id} className="p-5"><LeadSummary lead={l} labels={labels} masked /></div>
             ))}
           </div>
         )}
-        {leads.length > 40 && <p className="mt-4 text-center text-sm text-muted">+ {leads.length - 40} more this week. <Link href={`/signup?vertical=${vertical.id}`} className="underline">Start your trial</Link> to see them all.</p>}
+        {total > 40 && <p className="mt-4 text-center text-sm text-muted">+ {total - 40} more this week. <Link href={`/signup?vertical=${vertical.id}`} className="underline">Start your trial</Link> to see them all.</p>}
       </main>
       <SiteFooter />
     </>

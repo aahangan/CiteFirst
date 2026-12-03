@@ -64,60 +64,75 @@ export function summarize(state: string, leads: Lead[]): StateReport {
   };
 }
 
-// Cached for a few hours, so crawlers don't each pull a state's cases from Redis.
-export const stateReport = unstable_cache(
-  async (state: string): Promise<StateReport> => summarize(state, await getLeads(safety, { areas: [state], days: REPORT_DAYS })),
-  ["state-report"],
-  { revalidate: 21600 },
+export type TopicReport = StateReport & { topic: string };
+
+/** Topic reports for every standard cited on at least MIN_TOPIC_CASES of these employers, by slug. */
+export function topicReports(state: string, leads: Lead[]): Record<string, TopicReport> {
+  const byTopic = new Map<string, { topic: string; leads: Lead[] }>();
+  for (const l of leads) {
+    if (l.kind !== "citation") continue;
+    for (const t of leadTopics(l)) {
+      const entry = byTopic.get(topicSlug(t)) ?? { topic: t, leads: [] };
+      entry.leads.push(l);
+      byTopic.set(topicSlug(t), entry);
+    }
+  }
+  const out: Record<string, TopicReport> = {};
+  for (const [slug, { topic, leads: ls }] of byTopic) if (ls.length >= MIN_TOPIC_CASES) out[slug] = { ...summarize(state, ls), topic };
+  return out;
+}
+
+// Redis bandwidth is metered: each state's cases are read once per cache window for its page and all
+// its topic pages, and every state once for the national figures, instead of once per page view.
+const CACHE = { revalidate: 21600 };
+
+const stateBundle = unstable_cache(
+  async (state: string) => {
+    const leads = await getLeads(safety, { areas: [state], days: REPORT_DAYS });
+    return { report: summarize(state, leads), topics: topicReports(state, leads) };
+  },
+  ["state-bundle-v1"],
+  CACHE,
 );
 
-/** Case counts for every state, for the index page and sitemap. */
-export const stateCounts = unstable_cache(
-  async (): Promise<Record<string, { cited: number; total: number }>> => {
+export const stateReport = async (state: string): Promise<StateReport> => (await stateBundle(state)).report;
+
+/** A state's cited employers for one standard ("fall-protection"), or null if too few. */
+export const topicReport = async (state: string, slug: string): Promise<TopicReport | null> => (await stateBundle(state)).topics[slug] ?? null;
+
+export type NationalSummary = {
+  /** Case counts per state. */
+  counts: Record<string, { cited: number; total: number }>;
+  /** Topic slugs with enough cited employers for a page, per state. */
+  topics: Record<string, string[]>;
+  open: number;
+  cited: number;
+  penalties: number;
+  /** A few leads for the homepage preview. */
+  samples: Lead[];
+};
+
+export const nationalSummary = unstable_cache(
+  async (): Promise<NationalSummary> => {
     const leads = await getLeads(safety, { areas: [], days: REPORT_DAYS });
-    const out: Record<string, { cited: number; total: number }> = {};
+    const cited = leads.filter((l) => l.kind === "citation");
+    const counts: NationalSummary["counts"] = {};
     for (const l of leads) {
-      const c = (out[l.state] ??= { cited: 0, total: 0 });
+      const c = (counts[l.state] ??= { cited: 0, total: 0 });
       c.total++;
       if (l.kind === "citation") c.cited++;
     }
-    return out;
+    const topics: NationalSummary["topics"] = {};
+    for (const [state, ls] of Map.groupBy(leads, (l) => l.state)) topics[state] = Object.keys(topicReports(state, ls));
+    return {
+      counts,
+      topics,
+      open: leads.length - cited.length,
+      cited: cited.length,
+      penalties: cited.reduce((s, l) => s + l.penalty, 0),
+      samples: [...cited.slice(0, 2), ...leads.filter((l) => l.kind === "inspection").slice(0, 1)],
+    };
   },
-  ["state-counts"],
-  { revalidate: 21600 },
-);
-
-export type TopicReport = StateReport & { topic: string };
-
-/** A state's cited employers for one standard ("fall-protection"), or null if none. */
-export const topicReport = unstable_cache(
-  async (state: string, slug: string): Promise<TopicReport | null> => {
-    const leads = await getLeads(safety, { areas: [state], days: REPORT_DAYS });
-    const matching = leads.filter((l) => l.kind === "citation" && leadTopics(l).some((t) => topicSlug(t) === slug));
-    if (!matching.length) return null;
-    const topic = leadTopics(matching[0]).find((t) => topicSlug(t) === slug)!;
-    return { ...summarize(state, matching), topic };
-  },
-  ["topic-report"],
-  { revalidate: 21600 },
-);
-
-/** Topic slugs with at least MIN_TOPIC_CASES cited employers, per state, for the sitemap. */
-export const stateTopics = unstable_cache(
-  async (): Promise<Record<string, string[]>> => {
-    const counts = new Map<string, number>();
-    for (const l of await getLeads(safety, { areas: [], days: REPORT_DAYS })) {
-      if (l.kind !== "citation") continue;
-      for (const t of leadTopics(l)) counts.set(`${l.state}|${topicSlug(t)}`, (counts.get(`${l.state}|${topicSlug(t)}`) ?? 0) + 1);
-    }
-    const out: Record<string, string[]> = {};
-    for (const [key, n] of counts) {
-      if (n < MIN_TOPIC_CASES) continue;
-      const [state, slug] = key.split("|");
-      (out[state] ??= []).push(slug);
-    }
-    return out;
-  },
-  ["state-topics"],
-  { revalidate: 21600 },
+  ["national-summary-v1"],
+  CACHE,
 );

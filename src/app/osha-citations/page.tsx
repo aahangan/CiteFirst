@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BRAND } from "@/lib/brand";
 import { STATES } from "@/lib/geo";
-import { REPORT_DAYS, stateCounts, stateSlug } from "@/lib/report";
+import { nationalSummary, REPORT_DAYS, stateSlug } from "@/lib/report";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function StatesIndex() {
-  const counts = await stateCounts().catch(() => ({}) as Awaited<ReturnType<typeof stateCounts>>);
+  const counts = (await nationalSummary().catch(() => null))?.counts ?? {};
   return (
     <>
       <SiteHeader />

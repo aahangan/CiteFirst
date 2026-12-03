@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { STATES } from "@/lib/geo";
-import { stateSlug, stateTopics } from "@/lib/report";
+import { nationalSummary, stateSlug } from "@/lib/report";
 
 const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://getcitefirst.com";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const topics = await stateTopics().catch(() => ({}) as Record<string, string[]>);
+  const topics = (await nationalSummary().catch(() => null))?.topics ?? {};
   return [
     { url: base, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/demo`, lastModified: now, changeFrequency: "daily", priority: 0.7 },

@@ -4,22 +4,14 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { labelsFor } from "@/engine/schema";
 import { BRAND, PLAN, TRIAL_DAYS } from "@/lib/brand";
-import { getLeads } from "@/lib/cases";
 import { STATES, usd } from "@/lib/geo";
-import { stateSlug } from "@/lib/report";
+import { nationalSummary, stateSlug } from "@/lib/report";
 import { safety } from "@/verticals/safety";
 
 export const revalidate = 3600;
 
 async function stats() {
-  const leads = await getLeads(safety, { areas: [], days: 30 }).catch(() => []);
-  const cited = leads.filter((l) => l.kind === "citation");
-  return {
-    open: leads.length - cited.length,
-    cited: cited.length,
-    penalties: cited.reduce((s, l) => s + l.penalty, 0),
-    samples: [...cited.slice(0, 2), ...leads.filter((l) => l.kind === "inspection").slice(0, 1)],
-  };
+  return (await nationalSummary().catch(() => null)) ?? { open: 0, cited: 0, penalties: 0, samples: [] };
 }
 
 const steps = [
