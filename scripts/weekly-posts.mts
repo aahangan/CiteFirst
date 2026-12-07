@@ -18,7 +18,7 @@ const leads = await getLeads(safety, { areas: [], days });
 const byState = Map.groupBy(leads, (l) => l.state);
 const reports = [...byState].map(([state, ls]) => summarize(state, ls)).filter((r) => r.cited >= 5).sort((a, b) => b.penalties - a.penalties).slice(0, count);
 
-const an = (word: string) => `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+const an = (word: string) => `${/^[aeio]|^u(?!ti|ni|se|su)/.test(word) ? "an" : "a"} ${word}`;
 
 const posts = reports.map((r) => {
   const name = STATES[r.state];
