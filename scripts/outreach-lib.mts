@@ -137,17 +137,17 @@ export function pitch(firm: Record<string, string>, leads: Lead[], mailingAddres
   const cases = picked.map((l) => `- ${describe(l)}`);
   const weekly = `https://${SENDER.site}/osha-citations/${stateSlug(state)}`;
   const offer = `Would a free 14-day trial be useful for ${name}? Reply "yes" and I'll set it up for your area. No card needed. If daily is too much, there's also a free weekly ${fullState} summary at ${weekly}.`;
-  const ask = `And if it's not for you, I'd really value one line on why. I'm still figuring out what safety firms actually need. Easier to talk? Call or text me at ${SENDER.phone}.`;
+  const ask = `Even one line back would help, and if it's not useful, why. Easier to talk? Call or text me at ${SENDER.phone}.`;
   const body = [
     first ? `Hi ${first},` : `Hi ${name.replace(/^The /, "")} team,`,
     "",
-    "I'm Aahan, a UCLA student building CiteFirst on my own: a lead service for safety consultants and trainers.",
+    `I'm Aahan, a UCLA student building CiteFirst on my own, and I'd value your advice: would a daily list of the employers OSHA just inspected or cited in ${where} be useful to a firm like ${name}?`,
     "",
-    `Every morning it sends you the employers OSHA just inspected or cited in your area. In the last 30 days OSHA published ${count} of them in ${where}. A few recent ones:`,
+    `In the last 30 days OSHA published ${count} of them. A few recent ones:`,
     "",
     ...cases,
     "",
-    "The records are public, but OSHA only announces its biggest cases; the rest sit in a database you'd have to search by hand. CiteFirst checks it every day and sends just what's new in your area, with the employer's name, the exact standards cited and the penalties, so you know what training and programs they need before you call.",
+    "The records are public, but OSHA only announces its biggest cases; the rest sit in a database you'd have to search by hand. CiteFirst checks it every day and sends just what's new in your area, with the employer's name, the exact standards cited and the penalties, so you can see which employers now owe abatement, training or new programs by their fix-by dates.",
     "",
     offer,
     "",
